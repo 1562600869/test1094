@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>停车位管理系统</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f0f2f5;color:#333;min-height:100vh}
+.header{background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;padding:20px 32px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.header h1{font-size:22px;font-weight:600}
+.stats-bar{display:flex;gap:24px}
+.stat-item{background:rgba(255,255,255,.15);border-radius:8px;padding:8px 16px;text-align:center}
+.stat-item .num{font-size:24px;font-weight:700}
+.stat-item .label{font-size:12px;opacity:.85}
+.tabs{background:#fff;padding:0 32px;border-bottom:1px solid #e0e0e0;display:flex;gap:0}
+.tab{padding:14px 24px;cursor:pointer;border-bottom:3px solid transparent;font-size:15px;color:#666;transition:all .2s;user-select:none}
+.tab:hover{color:#1a73e8;background:#f5f8ff}
+.tab.active{color:#1a73e8;border-bottom-color:#1a73e8;font-weight:600}
+.content{max-width:1200px;margin:24px auto;padding:0 32px}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:24px;margin-bottom:20px}
+.card-title{font-size:17px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:500;transition:all .2s}
+.btn-primary{background:#1a73e8;color:#fff}
+.btn-primary:hover{background:#1557b0}
+.btn-success{background:#34a853;color:#fff}
+.btn-success:hover{background:#2d8e47}
+.btn-danger{background:#ea4335;color:#fff}
+.btn-danger:hover{background:#c5221f}
+.btn-sm{padding:5px 12px;font-size:13px}
+.btn-warn{background:#fbbc04;color:#333}
+.btn-warn:hover{background:#e0a800}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:#f5f7fa;text-align:left;padding:12px 14px;font-weight:600;color:#555;border-bottom:2px solid #e0e0e0}
+td{padding:11px 14px;border-bottom:1px solid #f0f0f0}
+tr:hover td{background:#fafbfd}
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:500}
+.badge-free{background:#e8f5e9;color:#2e7d32}
+.badge-rented{background:#fff3e0;color:#e65100}
+.badge-repair{background:#fce4ec;color:#c62828}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:1000;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:#fff;border-radius:12px;padding:28px;width:480px;max-width:90vw;max-height:85vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.2)}
+.modal h3{font-size:18px;margin-bottom:20px}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;font-weight:500;color:#555;margin-bottom:6px}
+.form-group input,.form-group select{width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:6px;font-size:14px;transition:border-color .2s}
+.form-group input:focus,.form-group select:focus{outline:none;border-color:#1a73e8;box-shadow:0 0 0 3px rgba(26,115,232,.1)}
+.modal-actions{display:flex;gap:12px;justify-content:flex-end;margin-top:24px}
+.toast{position:fixed;top:24px;right:24px;padding:14px 24px;border-radius:8px;color:#fff;font-size:14px;z-index:2000;animation:slideIn .3s ease}
+.toast-success{background:#34a853}
+.toast-error{background:#ea4335}
+@keyframes slideIn{from{transform:translateX(100px);opacity:0}to{transform:translateX(0);opacity:1}}
+.empty{text-align:center;padding:40px;color:#999;font-size:15px}
+.expiring-badge{background:#fff3e0;color:#e65100;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:500}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🅿 停车位管理系统</h1>
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-item"><div class="num" id="statFree">-</div><div class="label">空闲车位</div></div>
+    <div class="stat-item"><div class="num" id="statExpiring">-</div><div class="label">本月到期</div></div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="spots">车位管理</div>
+  <div class="tab" data-tab="contracts">合同管理</div>
+  <div class="tab" data-tab="payments">缴费记录</div>
+  <div class="tab" data-tab="expiring">到期提醒</div>
+</div>
+
+<div class="content">
+  <div class="panel active" id="panel-spots">
+    <div class="card">
+      <div class="card-title">车位列表 <button class="btn btn-primary" onclick="showSpotModal()">+ 新增车位</button></div>
+      <table><thead><tr><th>ID</th><th>编号</th><th>类型</th><th>月租(分)</th><th>状态</th><th>操作</th></tr></thead><tbody id="spotsBody"></tbody></table>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-contracts">
+    <div class="card">
+      <div class="card-title">合同列表 <button class="btn btn-primary" onclick="showContractModal()">+ 签订合同</button></div>
+      <table><thead><tr><th>ID</th><th>车主</th><th>手机</th><th>车牌</th><th>车位</th><th>开始日期</th><th>期限(月)</th><th>到期日</th><th>操作</th></tr></thead><tbody id="contractsBody"></tbody></table>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-payments">
+    <div class="card">
+      <div class="card-title">缴费管理</div>
+      <div style="margin-bottom:16px;display:flex;gap:12px;align-items:center">
+        <label>选择合同：</label>
+        <select id="payContractSelect" onchange="loadPayments()" style="padding:8px 12px;border:1px solid #ddd;border-radius:6px;min-width:200px"><option value="">-- 请选择 --</option></select>
+      </div>
+      <div id="paymentSection" style="display:none">
+        <div style="margin-bottom:12px"><button class="btn btn-success" onclick="showPaymentModal()">+ 缴费</button></div>
+        <table><thead><tr><th>ID</th><th>月份</th><th>缴费时间</th></tr></thead><tbody id="paymentsBody"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-expiring">
+    <div class="card">
+      <div class="card-title">30天内到期合同</div>
+      <table><thead><tr><th>ID</th><th>车主</th><th>手机</th><th>车牌</th><th>车位</th><th>开始日期</th><th>期限(月)</th><th>到期日</th><th>剩余天数</th></tr></thead><tbody id="expiringBody"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="spotModal">
+  <div class="modal">
+    <h3 id="spotModalTitle">新增车位</h3>
+    <input type="hidden" id="spotId">
+    <div class="form-group"><label>车位编号</label><input id="spotNumber" placeholder="如 A-001"></div>
+    <div class="form-group"><label>类型</label><select id="spotType"><option value="地面">地面</option><option value="地下">地下</option><option value="立体">立体</option></select></div>
+    <div class="form-group"><label>月租(分)</label><input id="spotRent" type="number" min="0" placeholder="如 30000 表示300元"></div>
+    <div class="form-group"><label>状态</label><select id="spotStatus"><option value="空闲">空闲</option><option value="租用中">租用中</option><option value="维修">维修</option></select></div>
+    <div class="modal-actions">
+      <button class="btn" style="background:#eee" onclick="closeModal('spotModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveSpot()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="contractModal">
+  <div class="modal">
+    <h3>签订合同</h3>
+    <div class="form-group"><label>车主姓名</label><input id="cOwnerName" placeholder="请输入姓名"></div>
+    <div class="form-group"><label>手机号</label><input id="cPhone" placeholder="请输入手机号"></div>
+    <div class="form-group"><label>车牌号</label><input id="cPlate" placeholder="如 京A12345"></div>
+    <div class="form-group"><label>车位</label><select id="cSpotId"><option value="">-- 请选择空闲车位 --</option></select></div>
+    <div class="form-group"><label>开始日期</label><input id="cStartDate" type="date"></div>
+    <div class="form-group"><label>合同期(月)</label><input id="cDuration" type="number" min="1" value="12"></div>
+    <div class="modal-actions">
+      <button class="btn" style="background:#eee" onclick="closeModal('contractModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveContract()">签订</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="paymentModal">
+  <div class="modal">
+    <h3>缴费</h3>
+    <div class="form-group"><label>合同ID</label><input id="pContractId" readonly></div>
+    <div class="form-group"><label>缴费月份</label><input id="pMonth" type="month"></div>
+    <div class="modal-actions">
+      <button class="btn" style="background:#eee" onclick="closeModal('paymentModal')">取消</button>
+      <button class="btn btn-success" onclick="savePayment()">确认缴费</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+
+function $(id) { return document.getElementById(id); }
+
+function toast(msg, type) {
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + (type || 'success');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+async function api(path, opts) {
+  const res = await fetch(API + path, opts);
+  const data = await res.json();
+  if (!res.ok) { toast(data.error || '操作失败', 'error'); throw new Error(data.error); }
+  return data;
+}
+
+function closeModal(id) { $(id).classList.remove('show'); }
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    $('panel-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+function statusBadge(s) {
+  const m = {'空闲':'badge-free','租用中':'badge-rented','维修':'badge-repair'};
+  return '<span class="badge '+(m[s]||'')+'">'+s+'</span>';
+}
+
+function formatRent(v) { return (v/100).toFixed(2) + ' 元'; }
+
+async function loadSpots() {
+  const spots = await api('/api/spots');
+  const body = $('spotsBody');
+  if (!spots.length) { body.innerHTML = '<tr><td colspan="6" class="empty">暂无车位数据</td></tr>'; return; }
+  body.innerHTML = spots.map(s => `<tr>
+    <td>${s.id}</td><td>${s.number}</td><td>${s.type}</td>
+    <td>${formatRent(s.monthly_rent)}</td><td>${statusBadge(s.status)}</td>
+    <td><button class="btn btn-sm btn-warn" onclick="editSpot(${s.id},'${s.number}','${s.type}',${s.monthly_rent},'${s.status}')">编辑</button></td>
+  </tr>`).join('');
+}
+
+function showSpotModal() {
+  $('spotModalTitle').textContent = '新增车位';
+  $('spotId').value = '';
+  $('spotNumber').value = '';
+  $('spotType').value = '地面';
+  $('spotRent').value = '';
+  $('spotStatus').value = '空闲';
+  $('spotModal').classList.add('show');
+}
+
+function editSpot(id, number, type, rent, status) {
+  $('spotModalTitle').textContent = '编辑车位';
+  $('spotId').value = id;
+  $('spotNumber').value = number;
+  $('spotType').value = type;
+  $('spotRent').value = rent;
+  $('spotStatus').value = status;
+  $('spotModal').classList.add('show');
+}
+
+async function saveSpot() {
+  const id = $('spotId').value;
+  const payload = {
+    number: $('spotNumber').value.trim(),
+    type: $('spotType').value,
+    monthly_rent: parseInt($('spotRent').value) || 0,
+    status: $('spotStatus').value,
+  };
+  if (!payload.number) { toast('请输入车位编号', 'error'); return; }
+  if (id) {
+    await api('/api/spots/' + id, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    toast('车位已更新');
+  } else {
+    await api('/api/spots', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    toast('车位已添加');
+  }
+  closeModal('spotModal');
+  loadSpots();
+  loadStats();
+}
+
+async function loadContracts() {
+  const contracts = await api('/api/contracts');
+  const body = $('contractsBody');
+  const select = $('payContractSelect');
+  select.innerHTML = '<option value="">-- 请选择 --</option>';
+  if (!contracts.length) { body.innerHTML = '<tr><td colspan="9" class="empty">暂无合同数据</td></tr>'; return; }
+  body.innerHTML = contracts.map(c => {
+    select.innerHTML += `<option value="${c.id}">#${c.id} ${c.owner_name} - ${c.spot_number}</option>`;
+    return `<tr>
+      <td>${c.id}</td><td>${c.owner_name}</td><td>${c.phone}</td>
+      <td>${c.license_plate}</td><td>${c.spot_number}</td>
+      <td>${c.start_date}</td><td>${c.duration_months}</td><td>${c.end_date}</td>
+      <td><button class="btn btn-sm btn-success" onclick="quickPay(${c.id})">缴费</button></td>
+    </tr>`;
+  }).join('');
+}
+
+async function showContractModal() {
+  const spots = await api('/api/spots');
+  const sel = $('cSpotId');
+  sel.innerHTML = '<option value="">-- 请选择空闲车位 --</option>';
+  spots.filter(s => s.status === '空闲').forEach(s => {
+    sel.innerHTML += `<option value="${s.id}">${s.number} (${s.type} ${formatRent(s.monthly_rent)})</option>`;
+  });
+  $('cOwnerName').value = '';
+  $('cPhone').value = '';
+  $('cPlate').value = '';
+  $('cStartDate').value = new Date().toISOString().slice(0,10);
+  $('cDuration').value = 12;
+  $('contractModal').classList.add('show');
+}
+
+async function saveContract() {
+  const payload = {
+    owner_name: $('cOwnerName').value.trim(),
+    phone: $('cPhone').value.trim(),
+    license_plate: $('cPlate').value.trim(),
+    spot_id: parseInt($('cSpotId').value) || 0,
+    start_date: $('cStartDate').value,
+    duration_months: parseInt($('cDuration').value) || 0,
+  };
+  if (!payload.owner_name || !payload.phone || !payload.license_plate || !payload.spot_id || !payload.start_date || !payload.duration_months) {
+    toast('请填写完整合同信息', 'error'); return;
+  }
+  await api('/api/contracts', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  toast('合同已签订');
+  closeModal('contractModal');
+  loadContracts();
+  loadSpots();
+  loadStats();
+}
+
+function quickPay(contractId) {
+  $('payContractSelect').value = contractId;
+  document.querySelector('[data-tab="payments"]').click();
+  loadPayments();
+}
+
+async function loadPayments() {
+  const cid = $('payContractSelect').value;
+  if (!cid) { $('paymentSection').style.display = 'none'; return; }
+  $('paymentSection').style.display = 'block';
+  const payments = await api('/api/payments/' + cid);
+  const body = $('paymentsBody');
+  if (!payments.length) { body.innerHTML = '<tr><td colspan="3" class="empty">暂无缴费记录</td></tr>'; return; }
+  body.innerHTML = payments.map(p => `<tr><td>${p.id}</td><td>${p.month}</td><td>${p.paid_at}</td></tr>`).join('');
+}
+
+function showPaymentModal() {
+  $('pContractId').value = $('payContractSelect').value;
+  $('pMonth').value = new Date().toISOString().slice(0,7);
+  $('paymentModal').classList.add('show');
+}
+
+async function savePayment() {
+  const payload = {
+    contract_id: parseInt($('pContractId').value),
+    month: $('pMonth').value,
+  };
+  if (!payload.contract_id || !payload.month) { toast('请填写缴费信息', 'error'); return; }
+  await api('/api/payments', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  toast('缴费成功');
+  closeModal('paymentModal');
+  loadPayments();
+}
+
+async function loadExpiring() {
+  const contracts = await api('/api/expiring');
+  const body = $('expiringBody');
+  if (!contracts.length) { body.innerHTML = '<tr><td colspan="9" class="empty">暂无即将到期的合同</td></tr>'; return; }
+  const today = new Date();
+  body.innerHTML = contracts.map(c => {
+    const end = new Date(c.end_date);
+    const days = Math.ceil((end - today) / 86400000);
+    return `<tr>
+      <td>${c.id}</td><td>${c.owner_name}</td><td>${c.phone}</td>
+      <td>${c.license_plate}</td><td>${c.spot_number}</td>
+      <td>${c.start_date}</td><td>${c.duration_months}</td><td>${c.end_date}</td>
+      <td><span class="expiring-badge">${days}天</span></td>
+    </tr>`;
+  }).join('');
+}
+
+async function loadStats() {
+  const stats = await api('/api/stats');
+  $('statFree').textContent = stats.free_spots;
+  $('statExpiring').textContent = stats.expiring_this_month;
+}
+
+async function init() {
+  await Promise.all([loadSpots(), loadContracts(), loadStats(), loadExpiring()]);
+}
+
+init();
+</script>
+</body>
+</html>
